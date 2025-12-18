@@ -62,6 +62,8 @@ class EV3Bootloader:
     def __init__(self):
         self._device = hid.device()
         self._msg_count = itertools.count()
+        self._binlogfile = open('ev3_bootloader_log.bin', 'wb')
+        self._structlogfile = open('ev3_bootloader_log.txt', 'w')
 
     def open(self) -> None:
         """
@@ -74,6 +76,8 @@ class EV3Bootloader:
         Closes the underlying HID connection.
         """
         self._device.close()
+        self._binlogfile.close()
+        self._structlogfile.close()
 
     def _send_command(self, command: Command, payload: bytes | None = None) -> int:
         length = 4
@@ -97,6 +101,8 @@ class EV3Bootloader:
         if payload is not None:
             message += payload
 
+        self._binlogfile.write(b'o' + message)
+        self._structlogfile.write(f'-> {command} (msg #{message_number}, {len(message)} bytes)\n')
         self._device.write(message)
 
         return message_number
@@ -123,6 +129,9 @@ class EV3Bootloader:
         length, reply_number, message_type, reply_command, status = struct.unpack_from(
             "<HHBBB", reply
         )
+
+        self._binlogfile.write(b'i' + reply)
+        self._structlogfile.write(f'<- {reply_command} (msg #{reply_number}, {len(reply)} bytes)\n')
 
         if reply_number != message_number:
             raise RuntimeError(
